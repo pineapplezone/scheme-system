@@ -1,0 +1,13 @@
+cd /d C:\Users\USER\Desktop\Scheme
+
+
+g++ main.cpp -o main.exe
+
+
+main.exe < input.txt
+
+OR
+
+main.exe
+
+"test change" 
