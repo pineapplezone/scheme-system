@@ -1773,7 +1773,10 @@ public:
 			else if (head_val == "and") return Eval_and(expr);
 			else if (head_val == "or") return Eval_or(expr);
 
-			else return expr;
+			else {
+				
+				return expr;
+			}
 
 		} // else if()
 
