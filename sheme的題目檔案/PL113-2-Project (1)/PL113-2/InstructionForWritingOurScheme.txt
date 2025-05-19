@@ -1,0 +1,339 @@
+代刚代刚代刚代刚代刚き代刚せ代刚代刚代刚代刚代刚代刚代
+
+“ ’ … °     〖 〗 ◇ 》 O 〕 〈 『  」 「   ∧ ÷
+
+代刚代刚代刚代刚代刚き代刚せ代刚代刚
+// 崩ゅす砛
+
+// ===========================================================================
+
+¨〃// this pair is OK for sure
+々—ˉˇ
+“ ’
+ ≡
+
+≡ ≯ ¤ ′ § ≮ ≥  ∮ 
+               
+                       
+■ ◆ △ □ ▲ ※ ← →   
+
+             
+
+∑ ∏ ∈ ∷ ∪ ∩ 
+
+★ ☆ ∝ ≠ ◎ ℃ ″ ∠ ⌒ ≈ ≌ ∽ 
+
+“ ’ … °     〖 〗 ◇ 》 O 〕 〈 『
+
+ 」 「   ∧ ÷
+
+ ' "
+
+// ===========================================================================
+
+How to write OurScheme
+
+// ===========================================================================
+
+Main program for Project 1
+
+  Print 'Welcome to OurScheme!'
+
+  repeat
+  
+    Print '> '
+
+    ReadSExp(exp);
+    
+    if no error
+      then PrintSExp(exp);
+    else 
+      PrintErrorMessage() ;
+      
+  until (OR (user entered '(exit)')
+            (END-OF-FILE encountered)
+        )
+
+  Print 'Thanks for using OurScheme!'
+
+Main program for the remaining projects
+
+  Print 'Welcome to OurScheme!'
+  
+  repeat
+  
+    Print : '> '
+    
+    ReadSExp( s_exp ); 
+    
+    if no error
+      then result <- EvalSExp( s_exp );
+           if error
+             PrintErrorMessage();
+           else
+             PrintSExp( result ) ;
+    else PrintErrorMessage() ;
+    
+  until user has just entered LEFT_PAREN "exit" RIGHT_PAREN
+        or
+        EOF encountered
+  
+  Print 'Thanks for using OurScheme!'
+
+1. Read in an S-expression
+
+First, try to read in an S-expression.
+
+terminal :
+
+  LEFT-PAREN  // '('
+  RIGHT-PAREN // ')'
+  INT         // e.g., '123', '+123', '-123'
+  STRING      // "string's (example)." 
+              // (strings do not extend across lines)
+  DOT         // '.'
+  FLOAT       // '123.567', '123.', '.567', '+123.4', '-.123'
+  NIL         // 'nil' or '#f', but not 'NIL' nor 'nIL'
+  T           // 't' or '#t', but not 'T' nor '#T'
+  QUOTE       // '
+  SYMBOL      // a consecutive sequence of printable characters 
+              // that are not numbers,
+              // and do not contain '(', ')', 
+              // single-quote, double-quote and white-spaces ;
+              // Symbols are case-sensitive 
+              // (i.e., uppercase and lowercase are different);
+
+Note :
+
+  With the exception of strings, token are separated by 
+  the following "separators" :
+    (a) one or more white-spaces
+    (b) '('                             
+        (note : '(' is a token by itself)
+    (c) ')'                             
+        (note : ')' is a token by itself)
+    (d) the single-quote character (')  
+        (note : it is a token by itself)
+    (e) the double-quote character (")  
+        (note : it starts a STRING)
+
+Examples :
+
+  '3.25' is a FLOAT.
+  '3.25a' is a SYMBOL.
+  'a.b' is a SYMBOL.
+  '#f' is NIL
+  '#fa' (alternatively, 'a#f') is a SYMBOL.
+
+Note :
+
+  '.' can mean several things : 
+  it is either part of a FLOAT or part of a SYMBOL or a DOT.
+    
+  It means a DOT only when it "stands alone".
+  
+  '#' can also mean two things :
+    it is either part of NIL (or T) or part of a SYMBOL.
+  
+  It is part of NIL (or T) only when it is '#t' or '#f' that 
+  "stand alone".
+  
+<S-exp> ::= <ATOM> 
+            | LEFT-PAREN <S-exp> { <S-exp> } [ DOT <S-exp> ] 
+              RIGHT-PAREN
+            | QUOTE <S-exp>
+            
+<ATOM>  ::= SYMBOL | INT | FLOAT | STRING 
+            | NIL | T | LEFT-PAREN RIGHT-PAREN
+
+Once the attempt to read in an S-expression fails, the line 
+containing the error-char is ignored.  Start to read in an 
+S-expression from the next input line.
+
+> (t . nil . (1 2 3))
+ERROR (unexpected character) : line 1 column 10 character '.'
+
+> (12 (    . 3))
+ERROR (unexpected character) : line 1 column 10 character '.'
+
+> ())
+nil
+
+> ERROR (unexpected character) : line 1 column 1 character ')'
+
+> (1 2 3) )
+( 1
+  2
+  3
+)
+
+> ERROR (unexpected character) : line 1 column 2 character ')'
+
+>'(1 2 3) )
+( quote
+  ( 1
+    2
+    3
+  )
+)
+
+> ERROR (unexpected character) : line 1 column 2 character ')'
+
+> '(1 2 3) .25
+( quote
+  ( 1
+    2
+    3
+  )
+)
+
+> 0.250
+
+2. Always check the syntax of an S-expression before 
+   really evaluating it.
+
+eval :
+
+if what is being evaluated is an atom but not a symbol
+  return that atom
+  
+else if what is being evaluated is a symbol 
+  check whether it is bound to an S-expression
+  if unbound
+    error!
+  else 
+    return that S-expression (i.e., its binding)
+
+else // what is being evaluated is (S1 S2 S3 ...)
+
+  if (S1 S2 S3 ...) is not a (pure) list
+    error!
+  else if S1 is an atom but not a symbol
+    error!
+  else if S1 is a symbol 
+    check whether S1 is the name of a known function
+    if S1 is the name of a known function
+      if S1 is 'define' or 'let'
+        check the format of this define-expression 
+                                 or let-expression
+        // (define (at-least-one-symbol)
+        //         at-least-one-S-expression
+        // )
+        // (let (at-least-one-pair)
+        //      at-least-one-S-expression
+        // )
+        // where a pair is : (symbol S-expression)
+        if format error
+          error!
+        eval the S-expressions
+        END
+      else // S1 is known function name that is neither 
+           // 'define' nor 'let'
+        check whether the number of arguments is correct
+        if NOT correct
+          error!
+    else // S1 is not the name of a known function
+      error!
+  else // S1 is of the form : ( ... )
+    check the format of this (supposed) lambda expression
+    // (lambda (zero-or-more-symbols) 
+    //         at-least-one-S-expression
+    // )
+    if the format of this (supposed) lambda expression is OK 
+      check whether the number of arguments is correct
+      if NOT correct
+        then error!
+    else error!
+    
+  eval S2
+  if no error
+    eval S3
+  ...
+  if no error
+    apply the binding of S1 to S2-eval-result S3-eval-result ... 
+    if no error
+      return the evalutated result
+
+> (define (f a) (cons a a))
+f defined
+
+> (f 5)
+( 5
+  .
+  5
+)
+
+> (f 5 a)
+ERROR (incorrect number of arguments) : f
+
+> (define (ff a) (g a a))
+ff defined
+
+> (define (g a) (cons a a))
+g defined
+
+> (ff 5)
+ERROR (incorrect number of arguments) : g
+
+> (define (f a) (cons a a a))
+f defined
+
+> (f 5)
+ERROR (incorrect number of arguments) : cons
+
+> (CONS 3 4)      
+ERROR (unbound symbol) : CONS
+
+> (cons hello 4)
+ERROR (unbound symbol) : hello
+
+> hello
+ERROR (unbound symbol) : hello
+
+> (CONS hello there)
+ERROR (unbound symbol) : CONS
+
+> (cons 1 2 3)
+ERROR (incorrect number of arguments) : cons
+
+> (3 4 5)
+ERROR (attempt to apply non-function) : 3
+
+> (cons 3 
+        (4321 5))
+ERROR (attempt to apply non-function) : 4321
+
+> (define a 5)
+5
+
+> (a 3 a)
+ERROR (attempt to apply non-function) : 5
+
+> (* 3 "Hi")
+ERROR (incorrect argument type) : "Hi"
+
+> (string>? 15 "hi")
+ERROR (incorrect argument type) : 15
+
+> (+ 15 "hi")
+ERROR (incorrect argument type) : "hi"
+
+> (string>? "hi" "there" a)
+ERROR (incorrect argument type) : 5
+
+> (string>? "hi" "there" about)
+ERROR (unbound symbol) : about
+
+> (cond ((> 3 4) 'bad)
+        ((> 4 5) 'bad)
+  )
+ERROR (return value undefined) : cond
+
+> (cond ((> y 4) 'bad)
+        ((> 4 3) 'good)
+  )
+ERROR (unbound symbol) : y
+
+
+
+

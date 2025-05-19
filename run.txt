@@ -10,4 +10,40 @@ OR
 
 main.exe
 
-"test change" 
+
+=============================================
+
+git and github
+
+1.設定姓名(git 會記錄作者資訊)
+  git config --global user.name "pineapple"
+  git confug --global user.email "pineapple.self@gmail.com"
+
+2.把目前目錄 (只是普通資料夾) 轉成具有版本功能的git儲存庫
+  git init
+  這會在當前目錄建立一個.git的資料夾
+
+3.查看檔案狀態
+  git status
+
+4.將檔案狀態設成已追蹤(就可以排隊準備拍照)
+  git add scheme.sln
+
+5.紀錄版本(拍照)
+  git commit -m "必要為這次拍照簡略說明原因"
+  git commit -m "新增evaluator"
+
+6.列出先前提交歷史
+  git log
+  OR
+  git log --oneline
+
+7.將文件還原成上個版本
+  ........去看影片
+
+
+
+** github跟local端連結
+git remote add origin https://github.com/pineapplezone/DS-ex4.git
+git branch -M main
+git push -u origin main
