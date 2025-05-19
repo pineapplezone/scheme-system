@@ -1818,14 +1818,10 @@ int main() {
 	cout << "Welcome to OurScheme!" << endl << endl;
 	string uTestNum = ReadLine();  // 讀掉 uTestNum 那行
 
-	/* 讀一行，初始化 Lexer */
 	string input = ReadLine();
+
 	Lexer myLexer(input);
-
-	/* 初始化 Parser */
 	Parser myParser(&myLexer);
-
-	/* 初始化 Evaluator */
 	Evaluator evaluator;
 
 	bool isPrint = false, has_error = false, exit = false;
