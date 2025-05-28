@@ -729,6 +729,10 @@ private:
 	map<string, TreeNode*> temp_env;
 
 	bool clear_env = false;
+	bool eval_error = false;
+
+	TreeNode* original_root = nullptr;
+
 	/*
 	==================================================================================
 	下面是有關Evaluator的函式:
@@ -739,7 +743,7 @@ private:
 	TreeNode* Eval_quote(TreeNode* expr) {
 		// (quote x) 結構：expr->car = quote, expr->cdr->car = x
 		if (!expr->cdr || !expr->cdr->car) {
-			std::cout << "ERROR: quote expects 1 argument." << std::endl;
+			cout << "ERROR: quote expects 1 argument." << endl;
 			return nullptr;
 		}
 		return expr->cdr->car;  // 不求值，直接返回引號後的表達式
@@ -788,6 +792,11 @@ private:
 			cout << "> ERROR (DEFINE format) : ";
 			return expr;
 		} // if()
+
+		else if (!IsTopLevel(expr)) {
+			cout << "> ERROR (DEFINE format) : ";
+			return expr;
+		} // else if()
 
 		// legal form
 		else {
@@ -853,7 +862,8 @@ private:
 			args = args->cdr;
 		}
 
-		return head;
+		if (head == nullptr) return new TreeNode(ATOM, "nil", nullptr, nullptr);
+		else return head;
 	} // Eval_list()
 
 	TreeNode* Eval_car(TreeNode* expr) {
@@ -1700,13 +1710,17 @@ private:
 		return clause != nullptr && (clause->cdr == nullptr || clause->cdr->val == "nil");
 	} // IsLastClause()
 
+	// Toplevel的判斷
+	bool IsTopLevel(TreeNode* node) {
+		if (node == original_root) return true;
+		else return false;
+	} // IsTopLevel()
+
 public:
 	Evaluator() {}
 
 	// evaluator的主函式
 	TreeNode* Eval(TreeNode* expr) {
-
-		//if (expr == nullptr) return nullptr;
 
 		if (expr->type == ATOM && IsVariableName(expr->val)) {
 			return Look_up(expr);
@@ -1729,14 +1743,16 @@ public:
 						// 把這個expr的car改成原本的函數名 (ex "myCons" --> "cons")
 						expr->car->val = builtin_name;
 					} // if()
+
+					else {
+						// 這邊是處理(CONS 3 4) 之後再看一下, CONS依舊是CONS, 沒變成cons, 依舊不是syntaxform
+						if (head->type == ATOM && IsVariableName(head->val) && !IsSyntaxForm(head->val) && head->val != "clean-environment") {
+							return Look_up(head);
+						} // if()
+					} // else()
+
 				} // if()
 			} // if()
-
-			/*
-				這邊是處理(CONS 3 4) 之後再看一下
-			if (head->type == ATOM && !IsVariableName(head->val) && !IsSyntaxForm(head->val)) {
-				return Look_up(head);
-			}*/
 
 			std::string head_val = expr->car->val;
 
@@ -1787,14 +1803,16 @@ public:
 			else if (head_val == "and") return Eval_and(expr);
 			else if (head_val == "or") return Eval_or(expr);
 
+			// not allow (1 2 3) form that is different to project1
 			else {
-
-				return expr;
-			}
+				cout << "> ERROR (attempt to apply non-function) : " << head_val;
+				eval_error = true;
+				return nullptr;
+			} // else()
 
 		} // else if()
 
-		// for: ((1))
+		// for: ((1)) into (1)
 		else if (expr->type == LIST && expr->car != nullptr && expr->cdr->val == "nil" && expr->car->type == LIST) {
 			return Eval(expr->car);
 		} // else if()
@@ -1828,6 +1846,19 @@ public:
 		else return expr;
 
 	} // Eval()
+
+	void Reset_eval_error() {
+		eval_error = false;
+	} // Reset_eval_error()
+
+	bool IsEvalError() {
+		return eval_error;
+	} // IsEvalError()
+
+	void Reset_Original_Root(TreeNode* root) {
+		original_root = root;
+	} // Reset_Original_Root()
+
 };
 
 int main() {
@@ -1849,10 +1880,12 @@ int main() {
 		if (exit) break;
 
 		if (root && !has_error) {
+			evaluator.Reset_Original_Root(root);
 			TreeNode* result = evaluator.Eval(root);
-			Pretty_print(result, line, column);
+			if (!evaluator.IsEvalError()) Pretty_print(result, line, column);
 			cout << "\n\n";
 			isPrint = true;
+			evaluator.Reset_eval_error();
 		}
 		if (root) delete root;
 	} // while()
