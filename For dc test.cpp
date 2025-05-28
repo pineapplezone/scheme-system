@@ -21,7 +21,7 @@ struct Token {
 	int column = 1;
 };
 
-enum NodeType { ATOM, LIST};
+enum NodeType { ATOM, LIST };
 
 struct TreeNode {
 	NodeType type = ATOM;
@@ -109,7 +109,7 @@ private:
 	string source_code;
 	int index; // 表示這個source_code的第幾個字元 從1~n
 	char currentChar;
-	
+
 	/*
 	==================================================================================
 	以下這些是提供給GetToken用的函式:
@@ -136,8 +136,9 @@ public:
 	} // Construct
 
 	// GetToken() 會 return一個token
-	Token GetToken(bool& isPrint, int& line, int& column, int& count) {
+	Token GetToken(bool& isPrint, int& line, int& column, int& count, bool& close_quote) {
 		Token token;
+		close_quote = false;
 
 		// Skip white space
 		while (IsWhiteSpace(currentChar) && index <= source_code.size()) {
@@ -184,6 +185,7 @@ public:
 			NextChar();
 			count = index;
 			column++;
+			
 
 			while (index <= source_code.size()) {
 				if (currentChar == '\\') {
@@ -210,6 +212,7 @@ public:
 						NextChar();
 						count = index;
 						column++;
+						close_quote = true;
 						break;
 					} // if()
 				} // else()
@@ -279,7 +282,7 @@ private:
 	下面是有關Parser的函式:
 	==================================================================================
 	*/
-	
+
 	// 看這個token是哪一種類型, 決定呼叫哪個方法創node
 	TreeNode* Parse_s_exp(bool& isPrint, bool& has_error, int& line, int& column, int& count, int& level, bool& exit) {
 
@@ -508,15 +511,15 @@ private:
 
 	// 一定會拿到一個有效 token，不會拿到 EMPTY
 	bool GetNextValidToken(bool& isPrint, bool& has_error, int& line, int& column, int& count, bool& exit) {
+		bool close_quote = false;
 		while (true) {
-			myToken = myLexer->GetToken(isPrint, line, column, count);
+			myToken = myLexer->GetToken(isPrint, line, column, count, close_quote);
 			Decide_token_type();
 
-			if ((myToken.str[0] == '\"' && myToken.str[myToken.str.size() - 1] != '\"') || (myToken.str == "\"")) {
+			if ((myToken.str[0] == '\"' && myToken.str[myToken.str.size() - 1] != '\"') || (myToken.str == "\"") || 
+				(!close_quote && (myToken.str[0] == '\"' && myToken.str[myToken.str.size() - 1] == '\"'))) {
 				/* 這邊是有error message， 有印 然後這行等於解析完了 */
 				cout << "> ERROR (no closing quote) : END-OF-LINE encountered at Line ";
-				// 這裡也有改
-				//if (line > 1) line--;
 				cout << line << " Column " << column << "\n\n";
 				line = 1;
 				isPrint = true;
@@ -647,20 +650,18 @@ public:
 
 	// 解析輸入，直到遇到 (exit) 或 EOF, 會把exit設成true, main就會停止
 	TreeNode* Parse(bool& isPrint, bool& has_error, int& line, int& column, int& count, int& level, bool& exit) {
-
+		bool close_quote = false;
 		if (count > myLexer->GetSourceCodeSize()) {
 
 			string input = ReadLine();
 			myLexer->Reset(input);
 			line++;
-			//if (myToken.str[0] == ';') cout << "##" << line << endl;
 			if (isPrint) {
 				line = 1;
 				isPrint = false;
 			} // if()
 			column = 1;
 			has_error = false;
-			//if (myToken.str[0] == ';') cout << "@@" << line << endl;
 			if (input == "" && cin.eof()) {
 				cout << "> ERROR (no more input) : END-OF-FILE encountered";
 				exit = true;
@@ -668,7 +669,7 @@ public:
 		} // if()
 
 		TreeNode* root = nullptr;
-		myToken = myLexer->GetToken(isPrint, line, column, count);
+		myToken = myLexer->GetToken(isPrint, line, column, count, close_quote);
 		Decide_token_type();
 
 		if (myToken.str[0] == ';' || myToken.str == "") {
@@ -676,7 +677,8 @@ public:
 			has_error = true;
 		} // if
 
-		else if (myToken.str[0] == '\"' && myToken.str[myToken.str.size() - 1] != '\"' || myToken.str == "\"") {
+		else if ((myToken.str[0] == '\"' && myToken.str[myToken.str.size() - 1] != '\"') || myToken.str == "\"" || 
+				 (!close_quote && (myToken.str[0] == '\"' && myToken.str[myToken.str.size() - 1] == '\"'))) {
 			cout << "> ERROR (no closing quote) : END-OF-LINE encountered at Line " << line << " Column " << column << "\n\n";
 			isPrint = true, has_error = true;
 			line = 1, column = 1;
@@ -723,8 +725,10 @@ public:
 class Evaluator {
 
 private:
-	std::map<std::string, TreeNode*> m_env;  
+	map<string, TreeNode*> m_env;
+	map<string, TreeNode*> temp_env;
 
+	bool clear_env = false;
 	/*
 	==================================================================================
 	下面是有關Evaluator的函式:
@@ -743,7 +747,7 @@ private:
 
 	TreeNode* Eval_cons(TreeNode* expr) {
 		// (cons 3 4)
-		
+
 		int element_count = 0;
 
 		// Just: (cons) or (cons 3)  cons後面不足兩個東東, 或超過三個
@@ -762,6 +766,12 @@ private:
 			TreeNode* eval1 = Eval(arg1);
 			TreeNode* eval2 = Eval(arg2);
 
+			if (clear_env) {
+				m_env = temp_env;
+				cout << "> ERROR (level of CLEAN-ENVIRONMENT)";
+				clear_env = false;
+				return nullptr;
+			}
 
 			// 建立新 cons cell，eval1 為 car，eval2 為 cdr
 			TreeNode* result = new TreeNode();
@@ -852,7 +862,7 @@ private:
 		// expr->cdr->cdr->val == "nil" 代表他只有一個參數
 		// 所以!=就是他超過一個參數了, 而cdr跟car都只能帶一個參數
 		if (!expr->cdr || expr->cdr->cdr->val != "nil") {
-			cout << "> ERROR (incorrect number of arguments) : cdr" << std::endl;
+			cout << "> ERROR (incorrect number of arguments) : car" << std::endl;
 			return nullptr;
 		}
 
@@ -888,14 +898,19 @@ private:
 		return eval_arg->cdr;
 	}
 
-	TreeNode* Reset_env(TreeNode* expr) {
+	TreeNode* Eval_clean_environment(TreeNode* expr) {
+		clear_env = true;
+		temp_env = m_env;
+		return Reset_env();
+	} // Eval_clear_environment()
+
+	TreeNode* Reset_env() {
 		m_env.clear();
-		cout << "> environment cleaned";
-		return nullptr;
+		return new TreeNode(ATOM, "environment cleaned", nullptr, nullptr);
 	} // Reset_env()
 
 	// ---------------------------------------------------------------------------------
-	
+
 	// Project 2-2:  compare is the require form or not && +-*/><.....
 	TreeNode* Eval_pair(TreeNode* expr) {
 		// 檢查參數數量是否為 1
@@ -942,8 +957,8 @@ private:
 
 			if (!IsNumForm(val)) return new TreeNode(ATOM, "nil", nullptr, nullptr);
 
-			for (auto i : val) {
-				if(i == '.') return new TreeNode(ATOM, "nil", nullptr, nullptr);
+			for (const auto& i : val) {
+				if (i == '.') return new TreeNode(ATOM, "nil", nullptr, nullptr);
 			} // for()
 
 			return new TreeNode(ATOM, "#t", nullptr, nullptr);
@@ -1028,8 +1043,8 @@ private:
 			return new TreeNode(ATOM, "nil");
 		}
 	} // Eval_symbol()
-	
-	/* 針對下面這些計算跟比較, 如果arguments足夠兩個(含以上), 
+
+	/* 針對下面這些計算跟比較, 如果arguments足夠兩個(含以上),
 	   但是這裡面可能第一個或第二個不是數字, 不符合格式, 那輸出的error message要是"格式不合"
 	   所以如果有這種錯誤, 我直接把element_count的值給他10, 符合大於2的條件
 
@@ -1063,10 +1078,10 @@ private:
 
 			result = result + stod(evaluated->val);
 			args = args->cdr;
-			
+
 		} // while()
 
-		if(!has_float) return new TreeNode(ATOM, to_string((int)result));
+		if (!has_float) return new TreeNode(ATOM, to_string((int)result));
 		else return new TreeNode(ATOM, FormatFloatForm(result));
 	} // Eval_add()
 
@@ -1175,7 +1190,7 @@ private:
 	} // Eval_div()
 
 	// not > < >= <= =
-	TreeNode* Eval_not(TreeNode* expr){
+	TreeNode* Eval_not(TreeNode* expr) {
 		int element_count = 0;
 		TreeNode* args = expr->cdr;
 		TreeNode* result = expr;
@@ -1191,7 +1206,7 @@ private:
 			} // if()
 
 			if (evaluated->val == "nil" || evaluated->val == "0") result = new TreeNode(ATOM, "#t");
-			else result =  new TreeNode(ATOM, "nil");
+			else result = new TreeNode(ATOM, "nil");
 
 			args = args->cdr;
 
@@ -1361,7 +1376,7 @@ private:
 	} // Eval_equal_compare()
 
 	// ------------------------------------------------------------------------------
-	
+
 	// Project 2-3:  if and condition
 	TreeNode* Eval_if(TreeNode* expr) {
 
@@ -1429,7 +1444,7 @@ private:
 			TreeNode* test = current_clause->car;
 
 			// else clause
-			if (test->type == ATOM && test->val == "else" && IsLastClause(clause)) { 
+			if (test->type == ATOM && test->val == "else" && IsLastClause(clause)) {
 				TreeNode* exprs = current_clause->cdr;
 				TreeNode* result = nullptr;
 				while (exprs->val != "nil") {
@@ -1460,7 +1475,7 @@ private:
 
 
 	// -------------------------------------------------------------------------------
-	
+
 	// Project 2-4 
 	TreeNode* Eval_begin(TreeNode* expr) {
 		TreeNode* args = expr->cdr;
@@ -1491,7 +1506,7 @@ private:
 			return nullptr;
 		} // if()
 
-		TreeNode* result = new TreeNode(ATOM, "#t"); 
+		TreeNode* result = new TreeNode(ATOM, "#t");
 
 		// 確定至少有兩個變數後, 就一直計算每個argument, 只要遇到false就立刻return, 否則算到最後return最後一個
 		while (args->val != "nil") {
@@ -1582,7 +1597,7 @@ private:
 
 	// 是不是浮點數
 	bool IsFloat(string num) {
-		for (auto i : num) {
+		for (const auto& i : num) {
 			if (i == '.') return true;
 		} // for()
 
@@ -1644,7 +1659,7 @@ private:
 		if (node1->type == ATOM && node2->type == ATOM) {
 			// compare boolean、num、symbol是否相同（string 要比內容）
 			// val 相等，就當作 eqv? 成立, 然後string要另外判斷
-			
+
 			// string 就 false
 			if (IsStringForm(node1->val) || IsStringForm(node2->val)) {
 				return false;
@@ -1690,9 +1705,8 @@ public:
 
 	// evaluator的主函式
 	TreeNode* Eval(TreeNode* expr) {
-		//DebugPrint(expr);
 
-		if (expr == nullptr) return nullptr;
+		//if (expr == nullptr) return nullptr;
 
 		if (expr->type == ATOM && IsVariableName(expr->val)) {
 			return Look_up(expr);
@@ -1702,7 +1716,7 @@ public:
 		else if (expr->car != nullptr && expr->car->type == ATOM) {
 
 			TreeNode* head = expr->car;
-			if (head->type == ATOM && IsVariableName(head->val) && ! IsSyntaxForm(head->val)) {
+			if (head->type == ATOM && IsVariableName(head->val) && !IsSyntaxForm(head->val)) {
 				TreeNode* proc = Look_up(head);
 
 				if (proc && proc->type == ATOM) {
@@ -1712,16 +1726,17 @@ public:
 						// 取出原本的函數名稱
 						string builtin_name = val.substr(12, val.length() - 13);
 
-						// 把這個expr的car改成原本的函數名 (例如 "cons")
+						// 把這個expr的car改成原本的函數名 (ex "myCons" --> "cons")
 						expr->car->val = builtin_name;
-						// return Eval(new_expr);
-					}
-				}
-			}
+					} // if()
+				} // if()
+			} // if()
 
+			/*
+				這邊是處理(CONS 3 4) 之後再看一下
 			if (head->type == ATOM && !IsVariableName(head->val) && !IsSyntaxForm(head->val)) {
 				return Look_up(head);
-			}
+			}*/
 
 			std::string head_val = expr->car->val;
 
@@ -1731,7 +1746,7 @@ public:
 			else if (head_val == "list") return Eval_list(expr);
 			else if (head_val == "car") return Eval_car(expr);
 			else if (head_val == "cdr") return Eval_cdr(expr);
-			else if (head_val == "clean-environment") return Reset_env(expr);
+			else if (head_val == "clean-environment") return Eval_clean_environment(expr);
 
 			// -----------------------
 			// Project2-2
@@ -1743,7 +1758,7 @@ public:
 			else if (head_val == "real?") return Eval_real(expr);
 			else if (head_val == "string?") return Eval_string(expr);
 			else if (head_val == "boolean?") return Eval_boolean(expr);
-			
+
 			// + - * /
 			else if (head_val == "+") return Eval_add(expr);
 			else if (head_val == "-") return Eval_sub(expr);
@@ -1752,8 +1767,8 @@ public:
 
 			// not > < >= <= =
 			else if (head_val == "not") return Eval_not(expr);
-			else if (head_val == ">" || head_val == "<" || head_val == ">=" || 
-					 head_val == "<=" || head_val == "=") return Eval_number_compare(expr);
+			else if (head_val == ">" || head_val == "<" || head_val == ">=" ||
+				head_val == "<=" || head_val == "=") return Eval_number_compare(expr);
 
 			// string append && compare
 			else if (head_val == "string-append") return Eval_string_append(expr);
@@ -1772,7 +1787,10 @@ public:
 			else if (head_val == "and") return Eval_and(expr);
 			else if (head_val == "or") return Eval_or(expr);
 
-			else return expr;
+			else {
+
+				return expr;
+			}
 
 		} // else if()
 
@@ -1788,7 +1806,7 @@ public:
 			TreeNode* args = expr->cdr;
 
 			if (fn != nullptr && fn->type == ATOM && fn->val.substr(0, 12) == "#<procedure ") {
-				std::string builtin_name = fn->val.substr(12, fn->val.length() - 13);
+				string builtin_name = fn->val.substr(12, fn->val.length() - 13);
 
 				TreeNode* new_expr = new TreeNode();
 				new_expr->type = LIST;
@@ -1808,7 +1826,7 @@ public:
 		} // else if()
 
 		else return expr;
-		
+
 	} // Eval()
 };
 
@@ -1817,14 +1835,10 @@ int main() {
 	cout << "Welcome to OurScheme!" << endl << endl;
 	string uTestNum = ReadLine();  // 讀掉 uTestNum 那行
 
-	/* 讀一行，初始化 Lexer */
 	string input = ReadLine();
+
 	Lexer myLexer(input);
-
-	/* 初始化 Parser */
 	Parser myParser(&myLexer);
-
-	/* 初始化 Evaluator */
 	Evaluator evaluator;
 
 	bool isPrint = false, has_error = false, exit = false;
@@ -1836,7 +1850,7 @@ int main() {
 
 		if (root && !has_error) {
 			TreeNode* result = evaluator.Eval(root);
-			Pretty_print(result, line, column);
+			if (!has_error)Pretty_print(result, line, column);
 			cout << "\n\n";
 			isPrint = true;
 		}
