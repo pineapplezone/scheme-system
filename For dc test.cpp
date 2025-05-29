@@ -744,6 +744,7 @@ private:
 		// (quote x) 結構：expr->car = quote, expr->cdr->car = x
 		if (!expr->cdr || !expr->cdr->car) {
 			cout << "ERROR: quote expects 1 argument." << endl;
+			eval_error = true;
 			return nullptr;
 		}
 		return expr->cdr->car;  // 不求值，直接返回引號後的表達式
@@ -757,6 +758,7 @@ private:
 		// Just: (cons) or (cons 3)  cons後面不足兩個東東, 或超過三個
 		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val == "nil" || expr->cdr->cdr->cdr->val != "nil") {
 			HandleCaculateError(element_count, expr->car->val, "not enough args");
+			eval_error = true;
 			return nullptr;
 		} // if()
 
@@ -768,14 +770,15 @@ private:
 
 			// 對兩個參數進行求值
 			TreeNode* eval1 = Eval(arg1);
-			TreeNode* eval2 = Eval(arg2);
-
 			if (clear_env) {
 				m_env = temp_env;
 				cout << "> ERROR (level of CLEAN-ENVIRONMENT)";
+				eval_error = true;
 				clear_env = false;
 				return nullptr;
 			}
+
+			TreeNode* eval2 = Eval(arg2);
 
 			// 建立新 cons cell，eval1 為 car，eval2 為 cdr
 			TreeNode* result = new TreeNode();
@@ -790,22 +793,41 @@ private:
 		// Just: (define) or (define 3)  cons後面不足兩個東東, 或超過三個
 		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val == "nil" || expr->cdr->cdr->cdr->val != "nil") {
 			cout << "> ERROR (DEFINE format) : ";
-			return expr;
+			int a = 0;
+			Pretty_print(expr, a, a, 0, false);
+			eval_error = true;
+			return nullptr;
 		} // if()
 
-		else if (!IsTopLevel(expr)) {
-			cout << "> ERROR (DEFINE format) : ";
-			return expr;
+		else if (!IsTopLevel(expr) && !eval_error) {
+			cout << "> ERROR (level of DEFINE)";
+			eval_error = true;
+			return nullptr;
 		} // else if()
 
 		// legal form
-		else {
-			cout << "> " << expr->cdr->car->val << " defined";
+		else if (!eval_error) {
 			TreeNode* val_node = expr->cdr->cdr->car;
 			TreeNode* value = Eval(val_node);
-			m_env[expr->cdr->car->val] = value;
+
+			if (!eval_error) {
+
+				if (!IsVariableName(expr->cdr->car->val) || IsSyntaxForm(expr->cdr->car->val)) {
+					cout << "> ERROR (DEFINE format) : ";
+					int a = 0;
+					Pretty_print(expr, a, a, 0, false);
+					eval_error = true;
+					return nullptr;
+				}
+
+				m_env[expr->cdr->car->val] = value;
+				cout << "> " << expr->cdr->car->val << " defined";
+			}
+
 			return nullptr;
 		} // else()
+
+		return nullptr;
 	} // Eval_define()
 
 	TreeNode* Look_up(TreeNode* atom) {
@@ -827,9 +849,15 @@ private:
 				string procedure = "#<procedure " + variable_name + ">";
 				return new TreeNode(ATOM, procedure);
 			} // if()
+
+			else if (variable_name == "clean-environment" || variable_name == "exit") {
+				return nullptr;
+			} // else if()
+
 			else {
-				string procedure = "ERROR (unbound symbol) : " + variable_name;
-				return new TreeNode(ATOM, procedure);
+				cout << "> ERROR (unbound symbol) : " << variable_name;
+				eval_error = true;
+				return nullptr;
 			} // else
 
 		} // else()
@@ -873,6 +901,7 @@ private:
 		// 所以!=就是他超過一個參數了, 而cdr跟car都只能帶一個參數
 		if (!expr->cdr || expr->cdr->cdr->val != "nil") {
 			cout << "> ERROR (incorrect number of arguments) : car" << std::endl;
+			eval_error = true;
 			return nullptr;
 		}
 
@@ -881,6 +910,7 @@ private:
 
 		if (!eval_arg || !eval_arg->car) {
 			cout << "> ERROR (car on non-pair)" << endl;
+			eval_error = true;
 			return nullptr;
 		}
 
@@ -894,6 +924,7 @@ private:
 		// 所以!=就是他超過一個參數了, 而cdr跟car都只能帶一個參數
 		if (!expr->cdr || expr->cdr->cdr->val != "nil") {
 			cout << "> ERROR (incorrect number of arguments) : cdr" << endl;
+			eval_error = true;
 			return nullptr;
 		}
 
@@ -902,6 +933,7 @@ private:
 
 		if (!eval_arg) {
 			cout << "> ERROR (cdr on non-pair)" << endl;
+			eval_error = true;
 			return nullptr;
 		}
 
@@ -1072,6 +1104,7 @@ private:
 		// 確定至少要有兩個變數
 		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val == "nil") {
 			HandleCaculateError(element_count, expr->car->val, "not enough args");
+			eval_error = true;
 			return nullptr;
 		} // if()
 
@@ -1079,6 +1112,7 @@ private:
 			TreeNode* evaluated = Eval(args->car);
 			if (!IsNumForm(evaluated->val)) {
 				HandleCaculateError(element_count, expr->car->val, evaluated->val);
+				eval_error = true;
 				return nullptr;
 			} // if()
 
@@ -1104,6 +1138,7 @@ private:
 		// 確定至少要有兩個變數
 		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val == "nil") {
 			HandleCaculateError(element_count, expr->car->val, "not enough args");
+			eval_error = true;
 			return nullptr;
 		} // if()
 
@@ -1111,6 +1146,7 @@ private:
 			TreeNode* evaluated = Eval(args->car);
 			if (!IsNumForm(evaluated->val)) {
 				HandleCaculateError(element_count, expr->car->val, evaluated->val);
+				eval_error = true;
 				return nullptr;
 			} // if()
 
@@ -1138,6 +1174,7 @@ private:
 		// 確定至少要有兩個變數
 		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val == "nil") {
 			HandleCaculateError(element_count, expr->car->val, "not enough args");
+			eval_error = true;
 			return nullptr;
 		} // if()
 
@@ -1145,6 +1182,7 @@ private:
 			TreeNode* evaluated = Eval(args->car);
 			if (!IsNumForm(evaluated->val)) {
 				HandleCaculateError(element_count, expr->car->val, evaluated->val);
+				eval_error = true;
 				return nullptr;
 			} // if()
 
@@ -1169,6 +1207,7 @@ private:
 		// 確定至少要有兩個變數
 		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val == "nil") {
 			HandleCaculateError(element_count, expr->car->val, "not enough args");
+			eval_error = true;
 			return nullptr;
 		} // if()
 
@@ -1176,6 +1215,7 @@ private:
 			TreeNode* evaluated = Eval(args->car);
 			if (!IsNumForm(evaluated->val)) {
 				HandleCaculateError(element_count, expr->car->val, evaluated->val);
+				eval_error = true;
 				return nullptr;
 			} // if()
 
@@ -1187,6 +1227,7 @@ private:
 			else {
 				if (stod(evaluated->val) == 0.0) {
 					HandleCaculateError(element_count, expr->car->val, evaluated->val);
+					eval_error = true;
 					return nullptr;
 				} // if()
 				else result /= stod(evaluated->val);
@@ -1212,6 +1253,7 @@ private:
 			// not 只能有一個參數
 			if (element_count > 1) {
 				HandleCaculateError(element_count, expr->car->val, evaluated->val);
+				eval_error = true;
 				return nullptr;
 			} // if()
 
@@ -1234,6 +1276,7 @@ private:
 		// 確定至少要有兩個變數
 		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val == "nil") {
 			HandleCaculateError(element_count, expr->car->val, "not enough args");
+			eval_error = true;
 			return nullptr;
 		} // if()
 
@@ -1242,6 +1285,7 @@ private:
 
 		if (!IsNumForm(evaluated->val)) {
 			HandleCaculateError(element_count, expr->car->val, evaluated->val);
+			eval_error = true;
 			return nullptr;
 		} // if()
 
@@ -1255,6 +1299,7 @@ private:
 			// 這邊先看是不是數字
 			if (!IsNumForm(evaluated->val)) {
 				HandleCaculateError(element_count, expr->car->val, evaluated->val);
+				eval_error = true;
 				return nullptr;
 			} // if()
 
@@ -1282,6 +1327,7 @@ private:
 		// 確定至少要有兩個變數
 		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val == "nil") {
 			HandleCaculateError(element_count, expr->car->val, "not enough args");
+			eval_error = true;
 			return nullptr;
 		} // if()
 
@@ -1289,6 +1335,7 @@ private:
 			TreeNode* evaluated = Eval(args->car);
 			if (!IsStringForm(evaluated->val)) {
 				HandleCaculateError(element_count, expr->car->val, evaluated->val);
+				eval_error = true;
 				return nullptr;
 			} // if()
 
@@ -1310,6 +1357,7 @@ private:
 		// 確定至少要有兩個變數
 		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val == "nil") {
 			HandleCaculateError(element_count, expr->car->val, "not enough args");
+			eval_error = true;
 			return nullptr;
 		} // if()
 
@@ -1318,6 +1366,7 @@ private:
 
 		if (!IsStringForm(evaluated->val)) {
 			HandleCaculateError(element_count, expr->car->val, evaluated->val);
+			eval_error = true;
 			return nullptr;
 		} // if()
 
@@ -1331,6 +1380,7 @@ private:
 			// 這邊先看是不是數字
 			if (!IsStringForm(evaluated->val)) {
 				HandleCaculateError(element_count, expr->car->val, evaluated->val);
+				eval_error = true;
 				return nullptr;
 			} // if()
 
@@ -1355,6 +1405,7 @@ private:
 		// 確定至少要有兩個變數, 且不能超過兩個  !!就是只能兩個啦!!
 		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val == "nil" || expr->cdr->cdr->cdr->val != "nil") {
 			HandleCaculateError(element_count, expr->car->val, "not enough args");
+			eval_error = true;
 			return nullptr;
 		} // if()
 
@@ -1374,6 +1425,7 @@ private:
 		// 確定至少要有兩個變數, 且不能超過兩個  !!就是只能兩個啦!!
 		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val == "nil" || expr->cdr->cdr->cdr->val != "nil") {
 			HandleCaculateError(element_count, expr->car->val, "not enough args");
+			eval_error = true;
 			return nullptr;
 		} // if()
 
@@ -1397,6 +1449,7 @@ private:
 		// 確定至少要有兩個變數
 		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val == "nil") {
 			HandleCaculateError(element_count, expr->car->val, "not enough args");
+			eval_error = true;
 			return nullptr;
 		} // if()
 
@@ -1413,6 +1466,7 @@ private:
 			if (args->cdr->cdr->val == "nil") {
 				// 代表第三個參數不存在
 				HandleCaculateError(element_count, expr->car->val, "no return value");
+				eval_error = true;
 				return nullptr;
 			} // if()
 
@@ -1421,6 +1475,7 @@ private:
 				if (args->cdr->cdr->cdr->val != "nil") {
 					// 含第四個參數
 					HandleCaculateError(++element_count, expr->car->val, "no return value");
+					eval_error = true;
 					return nullptr;
 				} // if()
 
@@ -1445,6 +1500,7 @@ private:
 
 			if (current_clause == nullptr || current_clause->type != LIST) {
 				HandleCaculateError(clause_count, expr->car->val, "not enough args");
+				eval_error = true;
 				return nullptr;
 			}
 
@@ -1480,6 +1536,7 @@ private:
 		}
 
 		HandleCaculateError(clause_count, expr->car->val, "no return");
+		eval_error = true;
 		return nullptr;
 	}
 
@@ -1494,6 +1551,7 @@ private:
 		// 至少要有一個參數
 		if (!expr->cdr || expr->cdr->val == "nil") {
 			HandleCaculateError(0, expr->car->val, "not enough args");
+			eval_error = true;
 			return nullptr;
 		} // if()
 
@@ -1513,6 +1571,7 @@ private:
 		// 確定至少要有兩個變數
 		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val == "nil") {
 			HandleCaculateError(element_count, expr->car->val, "not enough args");
+			eval_error = true;
 			return nullptr;
 		} // if()
 
@@ -1536,6 +1595,7 @@ private:
 		// 確定至少要有兩個變數
 		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val == "nil") {
 			HandleCaculateError(element_count, expr->car->val, "not enough args");
+			eval_error = true;
 			return nullptr;
 		} // if()
 
@@ -1716,6 +1776,15 @@ private:
 		else return false;
 	} // IsTopLevel()
 
+	int GetTotalArgs(TreeNode* expr) {
+		int total_args = 0;
+		while (expr != nullptr) {
+			++total_args;
+			expr = expr->cdr;
+		}
+		return total_args;
+	}
+
 public:
 	Evaluator() {}
 
@@ -1730,7 +1799,25 @@ public:
 		else if (expr->car != nullptr && expr->car->type == ATOM) {
 
 			TreeNode* head = expr->car;
+
 			if (head->type == ATOM && IsVariableName(head->val) && !IsSyntaxForm(head->val)) {
+
+				// 先檢查是不是clean-environment 或 exit
+				if (head->val == "clean-environment" || head->val == "exit") {
+					if (GetTotalArgs(expr) > 1 && head->val == "exit") {
+						/* 我加了 head->val == "exit", 現在沒有處理(clean-environment 1)
+						   因為他遇到(cons (clean-environment) a)會錯
+						   這可能造成隱測...*/
+						cout << "> ERROR (incorrect number of arguments) : " << head->val;
+						return nullptr;
+					} // if()
+
+					else if (head->val == "exit") return expr;
+
+				} // if()
+
+
+
 				TreeNode* proc = Look_up(head);
 
 				if (proc && proc->type == ATOM) {
@@ -1805,6 +1892,7 @@ public:
 
 			// not allow (1 2 3) form that is different to project1
 			else {
+				if (eval_error) return nullptr;
 				cout << "> ERROR (attempt to apply non-function) : " << head_val;
 				eval_error = true;
 				return nullptr;
@@ -1883,6 +1971,7 @@ int main() {
 			evaluator.Reset_Original_Root(root);
 			TreeNode* result = evaluator.Eval(root);
 			if (!evaluator.IsEvalError()) Pretty_print(result, line, column);
+			//else if (evaluator.IsEvalError() && result != nullptr && result->type == ATOM) Pretty_print(result, line, column);
 			cout << "\n\n";
 			isPrint = true;
 			evaluator.Reset_eval_error();
