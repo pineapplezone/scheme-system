@@ -868,7 +868,6 @@ private:
 		TreeNode* head = nullptr;    // 回傳的 list 開頭
 		TreeNode* tail = nullptr;    // 為了接在 list 後面
 
-
 		while (args != nullptr && args->car != nullptr) {
 			// 對每個引數求值
 			TreeNode* evaluated = Eval(args->car);
@@ -888,6 +887,14 @@ private:
 
 			// 移動到下一個參數
 			args = args->cdr;
+		}
+
+		if (args->type == ATOM && args->val != "nil") {
+			cout << "> ERROR (non-list) : ";
+			eval_error = true;
+			int a = 0;
+			Pretty_print(expr, a, a, 0, false);
+			return nullptr;
 		}
 
 		if (head == nullptr) return new TreeNode(ATOM, "nil", nullptr, nullptr);
@@ -1784,6 +1791,19 @@ private:
 		}
 		return total_args;
 	}
+
+	bool IsProperList(TreeNode* node) {
+
+		if (node == nullptr) return false;
+
+		while (node != nullptr) {
+			if (node->type != LIST)
+				return false;
+			node = node->cdr;
+		}
+		return true;
+	}
+
 
 public:
 	Evaluator() {}
