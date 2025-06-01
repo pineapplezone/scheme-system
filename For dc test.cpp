@@ -907,7 +907,7 @@ private:
 		// expr->cdr->cdr->val == "nil" 代表他只有一個參數
 		// 所以!=就是他超過一個參數了, 而cdr跟car都只能帶一個參數
 		if (!expr->cdr || expr->cdr->cdr->val != "nil") {
-			cout << "> ERROR (incorrect number of arguments) : car" << std::endl;
+			cout << "> ERROR (incorrect number of arguments) : car" << endl;
 			eval_error = true;
 			return nullptr;
 		}
@@ -916,7 +916,7 @@ private:
 		TreeNode* eval_arg = Eval(arg);
 
 		if (!eval_arg || !eval_arg->car) {
-			cout << "> ERROR (car on non-pair)" << endl;
+			if (eval_arg) HandleCaculateError(9, expr->car->val, eval_arg->val);
 			eval_error = true;
 			return nullptr;
 		}
@@ -938,8 +938,8 @@ private:
 		TreeNode* arg = expr->cdr->car;
 		TreeNode* eval_arg = Eval(arg);
 
-		if (!eval_arg) {
-			cout << "> ERROR (cdr on non-pair)" << endl;
+		if (!eval_arg || !eval_arg->car) {
+			if (eval_arg) HandleCaculateError(9, expr->car->val, eval_arg->val);
 			eval_error = true;
 			return nullptr;
 		}
@@ -1824,7 +1824,8 @@ public:
 
 				// 先檢查是不是clean-environment 或 exit
 				if (head->val == "clean-environment" || head->val == "exit") {
-					if (GetTotalArgs(expr) > 1 && head->val == "exit") {
+					// > 2是因為(exit)會被解析為(exit . nil) 算2
+					if (GetTotalArgs(expr) > 2 && head->val == "exit") {
 						/* 我加了 head->val == "exit", 現在沒有處理(clean-environment 1)
 						   因為他遇到(cons (clean-environment) a)會錯
 						   這可能造成隱測...*/
@@ -1835,8 +1836,6 @@ public:
 					else if (head->val == "exit") return expr;
 
 				} // if()
-
-
 
 				TreeNode* proc = Look_up(head);
 
