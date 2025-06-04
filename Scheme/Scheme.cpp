@@ -755,7 +755,7 @@ private:
 
 		int element_count = 0;
 
-		// Just: (cons) or (cons 3)  cons後面不足兩個東東, 或超過三個
+		// Just: (cons) or (cons 3)  cons後面不足兩個東東, 或超過三個 (cons 1 2)
 		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val == "nil" || expr->cdr->cdr->cdr->val != "nil") {
 			HandleCaculateError(element_count, expr->car->val, "not enough args");
 			eval_error = true;
@@ -916,7 +916,11 @@ private:
 		TreeNode* eval_arg = Eval(arg);
 
 		if (!eval_arg || !eval_arg->car) {
-			if (eval_arg) HandleCaculateError(9, expr->car->val, eval_arg->val);
+			if (eval_arg) {
+				HandleCaculateError(9, expr->car->val, eval_arg->val);
+				int a = 0;
+				Pretty_print(eval_arg, a, a, 0, false);
+			}
 			eval_error = true;
 			return nullptr;
 		}
@@ -939,7 +943,11 @@ private:
 		TreeNode* eval_arg = Eval(arg);
 
 		if (!eval_arg || !eval_arg->car) {
-			if (eval_arg) HandleCaculateError(9, expr->car->val, eval_arg->val);
+			if (eval_arg) {
+				HandleCaculateError(9, expr->car->val, eval_arg->val);
+				int a = 0;
+				Pretty_print(eval_arg, a, a, 0, false);
+			}
 			eval_error = true;
 			return nullptr;
 		}
@@ -962,14 +970,17 @@ private:
 
 	// Project 2-2:  compare is the require form or not && +-*/><.....
 	TreeNode* Eval_pair(TreeNode* expr) {
-		// 檢查參數數量是否為 1
-		if (!expr->cdr || expr->cdr->cdr->val != "nil") {
-			return new TreeNode(ATOM, "nil", nullptr, nullptr);
+		// 檢查參數數量是否為 1 (pairs? 1) ::只能有一個參數
+		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val != "nil") {
+			HandleCaculateError(0, expr->car->val, "not enough args");
+			return nullptr;
 		}
 
 		// 對參數進行求值
 		TreeNode* arg = expr->cdr->car;
 		TreeNode* evaluated = Eval(arg);
+
+		if (eval_error) return nullptr;
 
 		// 如果有 car 或 cdr 就算是 pair（包含 dotted pair 與 list）
 		if (evaluated != nullptr && (evaluated->car != nullptr || evaluated->cdr != nullptr)) {
@@ -982,11 +993,14 @@ private:
 
 	TreeNode* Eval_null(TreeNode* expr) {
 
-		if (!expr->cdr || expr->cdr->cdr->val != "nil") {
-			return new TreeNode(ATOM, "nil", nullptr, nullptr);
+		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val != "nil") {
+			HandleCaculateError(0, expr->car->val, "not enough args");
+			return nullptr;
 		}
 
 		TreeNode* arg = Eval(expr->cdr->car);
+		if (eval_error) return nullptr;
+
 		if (arg == nullptr || (arg->type == ATOM && arg->val == "nil")) {
 			return new TreeNode(ATOM, "#t", nullptr, nullptr);
 		}
@@ -996,11 +1010,14 @@ private:
 	}
 
 	TreeNode* Eval_integer(TreeNode* expr) {
-		if (!expr->cdr || expr->cdr->cdr->val != "nil") {
-			return new TreeNode(ATOM, "nil", nullptr, nullptr);
-		} // if()
+		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val != "nil") {
+			HandleCaculateError(0, expr->car->val, "not enough args");
+			return nullptr;
+		}
 
 		TreeNode* arg = Eval(expr->cdr->car);
+		if (eval_error) return nullptr;
+
 		if (arg->type == ATOM) {
 			string val = arg->val;
 
@@ -1017,11 +1034,14 @@ private:
 	} // Eval_integer()
 
 	TreeNode* Eval_real(TreeNode* expr) {
-		if (!expr->cdr || expr->cdr->cdr->val != "nil") {
-			return new TreeNode(ATOM, "nil", nullptr, nullptr);
-		} // if()
+		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val != "nil") {
+			HandleCaculateError(0, expr->car->val, "not enough args");
+			return nullptr;
+		}
 
 		TreeNode* arg = Eval(expr->cdr->car);
+		if (eval_error) return nullptr;
+
 		if (arg->type == ATOM) {
 			string val = arg->val;
 
@@ -1033,11 +1053,14 @@ private:
 	} // Eval_real()
 
 	TreeNode* Eval_number(TreeNode* expr) {
-		if (!expr->cdr || expr->cdr->cdr->val != "nil") {
-			return new TreeNode(ATOM, "nil", nullptr, nullptr);
-		} // if()
+		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val != "nil") {
+			HandleCaculateError(0, expr->car->val, "not enough args");
+			return nullptr;
+		}
 
 		TreeNode* arg = Eval(expr->cdr->car);
+		if (eval_error) return nullptr;
+
 		if (arg->type == ATOM) {
 			string val = arg->val;
 
@@ -1049,11 +1072,14 @@ private:
 	}
 
 	TreeNode* Eval_string(TreeNode* expr) {
-		if (!expr->cdr || expr->cdr->cdr->val != "nil") {
-			return new TreeNode(ATOM, "nil", nullptr, nullptr);
-		} // if()
+		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val != "nil") {
+			HandleCaculateError(0, expr->car->val, "not enough args");
+			return nullptr;
+		}
 
 		TreeNode* arg = Eval(expr->cdr->car);
+		if (eval_error) return nullptr;
+
 		if (arg->type == ATOM) {
 			string val = arg->val;
 
@@ -1065,11 +1091,14 @@ private:
 	} // Eval_string()
 
 	TreeNode* Eval_boolean(TreeNode* expr) {
-		if (!expr->cdr || expr->cdr->cdr->val != "nil") {
-			return new TreeNode(ATOM, "nil", nullptr, nullptr);
-		} // if()
+		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val != "nil") {
+			HandleCaculateError(0, expr->car->val, "not enough args");
+			return nullptr;
+		}
 
 		TreeNode* arg = Eval(expr->cdr->car);
+		if (eval_error) return nullptr;
+
 		if (arg->type == ATOM && (arg->val == "#t" || arg->val == "nil")) {
 			return new TreeNode(ATOM, "#t");
 		}
@@ -1080,11 +1109,14 @@ private:
 
 	TreeNode* Eval_symbol(TreeNode* expr) {
 
-		if (!expr->cdr || expr->cdr->cdr->val != "nil") {
-			return new TreeNode(ATOM, "nil", nullptr, nullptr);
-		} // if()
+		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val != "nil") {
+			HandleCaculateError(0, expr->car->val, "not enough args");
+			return nullptr;
+		}
 
 		TreeNode* arg = Eval(expr->cdr->car);
+		if (eval_error) return nullptr;
+
 		if (arg->type == ATOM && IsVariableName(arg->val)) {
 			return new TreeNode(ATOM, "#t");
 		}
@@ -1117,13 +1149,18 @@ private:
 
 		while (args->val != "nil") {
 			TreeNode* evaluated = Eval(args->car);
+			++element_count; // 確定有變數, element_count+1
+
+			if (eval_error) return nullptr;
+
 			if (!IsNumForm(evaluated->val)) {
 				HandleCaculateError(element_count, expr->car->val, evaluated->val);
 				eval_error = true;
+				int a = 0;
+				Pretty_print(evaluated, a, a, 0, false);
 				return nullptr;
 			} // if()
 
-			++element_count; // 確定有數字, element_count+1
 			// 如果有過浮點數了, 就算有了, 之後不要再跑這個判斷, 太浪費時間 ( for: !has_float)
 			if (!has_float && IsFloat(evaluated->val)) has_float = true;
 
@@ -1151,13 +1188,18 @@ private:
 
 		while (args->val != "nil") {
 			TreeNode* evaluated = Eval(args->car);
+			++element_count; // 確定有變數, element_count+1
+
+			if (eval_error) return nullptr;
+
 			if (!IsNumForm(evaluated->val)) {
 				HandleCaculateError(element_count, expr->car->val, evaluated->val);
 				eval_error = true;
+				int a = 0;
+				Pretty_print(evaluated, a, a, 0, false);
 				return nullptr;
 			} // if()
 
-			++element_count; // 確定有數字, element_count+1
 			// 如果有過浮點數了, 就算有了, 之後不要再跑這個判斷, 太浪費時間 ( for: !has_float)
 			if (!has_float && IsFloat(evaluated->val)) has_float = true;
 
@@ -1187,13 +1229,19 @@ private:
 
 		while (args->val != "nil") {
 			TreeNode* evaluated = Eval(args->car);
+			++element_count; // 確定有變數, element_count+1
+
+			if (eval_error) return nullptr;
+
 			if (!IsNumForm(evaluated->val)) {
 				HandleCaculateError(element_count, expr->car->val, evaluated->val);
 				eval_error = true;
+				int a = 0;
+				Pretty_print(evaluated, a, a, 0, false);
 				return nullptr;
 			} // if()
 
-			++element_count; // 確定有數字, element_count+1
+
 			// 如果有過浮點數了, 就算有了, 之後不要再跑這個判斷, 太浪費時間 ( for: !has_float)
 			if (!has_float && IsFloat(evaluated->val)) has_float = true;
 
@@ -1220,20 +1268,25 @@ private:
 
 		while (args->val != "nil") {
 			TreeNode* evaluated = Eval(args->car);
+			++element_count; // 確定有變數, element_count+1
+
+			if (eval_error) return nullptr;
+
 			if (!IsNumForm(evaluated->val)) {
 				HandleCaculateError(element_count, expr->car->val, evaluated->val);
 				eval_error = true;
+				int a = 0;
+				Pretty_print(evaluated, a, a, 0, false);
 				return nullptr;
 			} // if()
 
-			++element_count; // 確定有數字, element_count+1
 			// 如果有過浮點數了, 就算有了, 之後不要再跑這個判斷, 太浪費時間 ( for: !has_float)
 			if (!has_float && IsFloat(evaluated->val)) has_float = true;
 
 			if (element_count < 2) result = stod(evaluated->val);
 			else {
 				if (stod(evaluated->val) == 0.0) {
-					HandleCaculateError(element_count, expr->car->val, evaluated->val);
+					cout << "> ERROR (division by zero) : /";
 					eval_error = true;
 					return nullptr;
 				} // if()
@@ -1253,9 +1306,17 @@ private:
 		TreeNode* args = expr->cdr;
 		TreeNode* result = expr;
 
+		// 檢查只能有一個參數
+		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val != "nil") {
+			HandleCaculateError(0, expr->car->val, "not enough args");
+			return nullptr;
+		}
+
 		while (args->val != "nil") {
 			TreeNode* evaluated = Eval(args->car);
 			++element_count; // 確定not後面有東西 element_count+1
+
+			if (eval_error) return nullptr;
 
 			// not 只能有一個參數
 			if (element_count > 1) {
@@ -1275,6 +1336,7 @@ private:
 	} // Eval_not()
 
 	TreeNode* Eval_number_compare(TreeNode* expr) {
+		bool result = true; // 紀錄比較結果是否曾經false
 		// 至少要有兩個變數比較, 且只能為數字
 		int element_count = 0;
 		string op = expr->car->val;
@@ -1289,38 +1351,47 @@ private:
 
 		// 拿出第一個argument,看是不是數字
 		TreeNode* evaluated = Eval(args->car);
+		++element_count;
+		if (eval_error) return nullptr;
 
 		if (!IsNumForm(evaluated->val)) {
 			HandleCaculateError(element_count, expr->car->val, evaluated->val);
 			eval_error = true;
+			int a = 0;
+			Pretty_print(evaluated, a, a, 0, false);
 			return nullptr;
 		} // if()
 
 		double num1 = stod(evaluated->val);
 		args = args->cdr;
-		++element_count;
+
 
 		while (args->val != "nil") {
 			evaluated = Eval(args->car);
+			++element_count; // 確定後面有東西 element_count+1
 
 			// 這邊先看是不是數字
 			if (!IsNumForm(evaluated->val)) {
 				HandleCaculateError(element_count, expr->car->val, evaluated->val);
 				eval_error = true;
+				int a = 0;
+				Pretty_print(evaluated, a, a, 0, false);
 				return nullptr;
 			} // if()
 
 			double num2 = stod(evaluated->val);
-			if (!NumberComparor(num1, num2, op)) return new TreeNode(ATOM, "nil"); // 比較結果錯誤直接return答案, 否則繼續
+			if (!NumberComparor(num1, num2, op)) result = false;
 
-			++element_count; // 確定not後面有東西 element_count+1
 			num1 = num2;
 			args = args->cdr;
 
 		} // while()
 
+		// 比較結果錯誤不能直接return答案, 要最後才return, 因為要先確認比較的變數是不是都是正確type
+		if (!result) return new TreeNode(ATOM, "nil");
+
 		// 比較結果皆正確
-		return new TreeNode(ATOM, "#t");
+		else return new TreeNode(ATOM, "#t");
 
 	} // Eval_number_compare()
 
@@ -1340,9 +1411,15 @@ private:
 
 		while (args->val != "nil") {
 			TreeNode* evaluated = Eval(args->car);
+			++element_count; // 確定後面有東西 element_count+1
+
+			if (eval_error) return nullptr;
+
 			if (!IsStringForm(evaluated->val)) {
 				HandleCaculateError(element_count, expr->car->val, evaluated->val);
 				eval_error = true;
+				int a = 0;
+				Pretty_print(evaluated, a, a, 0, false);
 				return nullptr;
 			} // if()
 
@@ -1356,6 +1433,8 @@ private:
 	} // Eval_string_append()
 
 	TreeNode* Eval_string_compare(TreeNode* expr) {
+		bool result = true; // 紀錄比較結果是否曾經false
+
 		// 至少要有兩個變數比較
 		int element_count = 0;
 		string op = expr->car->val;
@@ -1370,29 +1449,39 @@ private:
 
 		// 拿出第一個argument,看是不是字串
 		TreeNode* evaluated = Eval(args->car);
+		++element_count;
+
+		if (eval_error) return nullptr;
+
 
 		if (!IsStringForm(evaluated->val)) {
 			HandleCaculateError(element_count, expr->car->val, evaluated->val);
 			eval_error = true;
+			int a = 0;
+			Pretty_print(evaluated, a, a, 0, false);
 			return nullptr;
 		} // if()
 
 		string str1 = evaluated->val;
 		args = args->cdr;
-		++element_count;
 
 		while (args->val != "nil") {
 			evaluated = Eval(args->car);
+			++element_count;
+
+			if (eval_error) return nullptr;
 
 			// 這邊先看是不是數字
 			if (!IsStringForm(evaluated->val)) {
 				HandleCaculateError(element_count, expr->car->val, evaluated->val);
 				eval_error = true;
+				int a = 0;
+				Pretty_print(evaluated, a, a, 0, false);
 				return nullptr;
 			} // if()
 
 			string str2 = evaluated->val;
-			if (!StringComparor(str1, str2, op)) return new TreeNode(ATOM, "nil"); // 比較結果錯誤直接return答案, 否則繼續
+			if (!StringComparor(str1, str2, op)) result = false;
 
 			++element_count; // 確定not後面有東西 element_count+1
 			str1 = str2;
@@ -1400,24 +1489,30 @@ private:
 
 		} // while()
 
+		// 比較結果錯誤不能直接return答案, 要最後才return, 因為要先確認比較的變數是不是都是正確type
+		if (!result) return new TreeNode(ATOM, "nil");
+
 		// 比較結果皆正確
-		return new TreeNode(ATOM, "#t");
+		else return new TreeNode(ATOM, "#t");
 	} // Eval_string_compare()
 
 	TreeNode* Eval_eqv_compare(TreeNode* expr) {
 		// 至少要有兩個變數比較
-		int element_count = 0;
 		TreeNode* args = expr->cdr;
 
 		// 確定至少要有兩個變數, 且不能超過兩個  !!就是只能兩個啦!!
 		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val == "nil" || expr->cdr->cdr->cdr->val != "nil") {
-			HandleCaculateError(element_count, expr->car->val, "not enough args");
+			HandleCaculateError(0, expr->car->val, "not enough args");
 			eval_error = true;
 			return nullptr;
 		} // if()
 
 		TreeNode* node1 = Eval(args->car);
+		if (eval_error) return nullptr;
+
 		TreeNode* node2 = Eval(args->cdr->car);
+		if (eval_error) return nullptr;
+
 
 		if (!EqvComparor(node1, node2))return new TreeNode(ATOM, "nil");
 		else return new TreeNode(ATOM, "#t");
@@ -1426,18 +1521,20 @@ private:
 
 	TreeNode* Eval_equal_compare(TreeNode* expr) {
 		// 至少要有兩個變數比較
-		int element_count = 0;
 		TreeNode* args = expr->cdr;
 
 		// 確定至少要有兩個變數, 且不能超過兩個  !!就是只能兩個啦!!
 		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val == "nil" || expr->cdr->cdr->cdr->val != "nil") {
-			HandleCaculateError(element_count, expr->car->val, "not enough args");
+			HandleCaculateError(0, expr->car->val, "not enough args");
 			eval_error = true;
 			return nullptr;
 		} // if()
 
 		TreeNode* node1 = Eval(args->car);
+		if (eval_error) return nullptr;
+
 		TreeNode* node2 = Eval(args->cdr->car);
+		if (eval_error) return nullptr;
 
 		if (!EqualComparor(node1, node2))return new TreeNode(ATOM, "nil");
 		else return new TreeNode(ATOM, "#t");
@@ -1467,6 +1564,7 @@ private:
 		element_count = 2; // 已有兩個參數
 
 		TreeNode* test_result = Eval(test_args);
+		if (eval_error) return nullptr;
 
 		if (test_result->val == "nil") {
 			// 如果test計算出來是false, 那就要找第三個參數, 如果第三個參數不存在, 就是error
@@ -1529,11 +1627,15 @@ private:
 
 			// evaluate test
 			TreeNode* test_result = Eval(test);
+			if (eval_error) return nullptr;
+
 			if (IsTrue(test_result)) {
 				TreeNode* exprs = current_clause->cdr;
 				TreeNode* result = nullptr;
 				while (exprs->val != "nil") {
 					result = Eval(exprs->car);
+					if (eval_error) return nullptr;
+
 					exprs = exprs->cdr;
 				}
 				return result;
@@ -1564,6 +1666,7 @@ private:
 
 		while (args->val != "nil") {
 			result = Eval(args->car);
+			if (eval_error) return nullptr;
 			args = args->cdr;
 		} // while()
 
@@ -1587,6 +1690,8 @@ private:
 		// 確定至少有兩個變數後, 就一直計算每個argument, 只要遇到false就立刻return, 否則算到最後return最後一個
 		while (args->val != "nil") {
 			result = Eval(args->car);
+			if (eval_error) return nullptr;
+
 			if (result->val == "nil") return result; // 提早結束
 			args = args->cdr;
 		} // while()
@@ -1609,6 +1714,8 @@ private:
 		// 確定至少有兩個變數後, 就一直計算每個argument, 只要遇到false就立刻return, 否則算到最後return最後一個
 		while (args->val != "nil") {
 			TreeNode* result = Eval(args->car);
+			if (eval_error) return nullptr;
+
 			if (result->val != "nil") return result; // 提早結束
 			args = args->cdr;
 		} // while()
@@ -1704,7 +1811,7 @@ private:
 		else if (operators == "/" && operand == "0") cout << "> ERROR (division by zero) : /";
 
 		// 運算中出現不符合運算的變數
-		else cout << "> ERROR (" << operators << " with incorrect argument type) : " << operand;
+		else cout << "> ERROR (" << operators << " with incorrect argument type) : ";
 	} // HandleCaculateError()
 
 	// 給Eval_number_compare()用的比較器
@@ -1792,24 +1899,18 @@ private:
 		return total_args;
 	}
 
-	bool IsProperList(TreeNode* node) {
-
-		if (node == nullptr) return false;
-
-		while (node != nullptr) {
-			if (node->type != LIST)
-				return false;
-			node = node->cdr;
-		}
-		return true;
-	}
-
-
 public:
 	Evaluator() {}
 
 	// evaluator的主函式
 	TreeNode* Eval(TreeNode* expr) {
+
+		if (original_root == expr && expr->type == ATOM && 
+			(expr->val == "clean-environment" || expr->val == "exit")) {
+			cout << "> #<procedure " << expr->val << ">";
+			eval_error = true;
+			return nullptr;
+		}
 
 		if (expr->type == ATOM && IsVariableName(expr->val)) {
 			return Look_up(expr);
@@ -1958,6 +2059,10 @@ public:
 		eval_error = false;
 	} // Reset_eval_error()
 
+	void Reset_clear_env() {
+		clear_env = false;
+	} // Reset_clear_env()
+
 	bool IsEvalError() {
 		return eval_error;
 	} // IsEvalError()
@@ -1972,7 +2077,6 @@ int main() {
 
 	cout << "Welcome to OurScheme!" << endl << endl;
 	string uTestNum = ReadLine();  // 讀掉 uTestNum 那行
-
 	string input = ReadLine();
 
 	Lexer myLexer(input);
@@ -1990,10 +2094,14 @@ int main() {
 			evaluator.Reset_Original_Root(root);
 			TreeNode* result = evaluator.Eval(root);
 			if (!evaluator.IsEvalError()) Pretty_print(result, line, column);
-			//else if (evaluator.IsEvalError() && result != nullptr && result->type == ATOM) Pretty_print(result, line, column);
+			else { // 如果有eval錯誤, reset line column
+				line = 1, column = 1;
+			}
 			cout << "\n\n";
 			isPrint = true;
 			evaluator.Reset_eval_error();
+			evaluator.Reset_clear_env();
+
 		}
 		if (root) delete root;
 	} // while()
