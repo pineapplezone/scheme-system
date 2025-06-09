@@ -1,10 +1,9 @@
-cd /d C:\Users\USER\Desktop\Scheme
+cd /d C:\Users\USER\Desktop\repos\12
 
+g++ test.cpp -o test.exe
 
-g++ main.cpp -o main.exe
+test.exe < a.txt
 
-
-main.exe < input.txt
 
 OR
 
