@@ -1612,7 +1612,7 @@ private:
 		if (clause->val == "nil") {
 			cout << "> ERROR (COND format) : ";
 			int a = 0;
-			Pretty_print(expr, a, a, 0, false);
+			Pretty_print(expr, a, a, 0, false); 
 			eval_error = true;
 			return nullptr;
 		}
