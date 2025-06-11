@@ -1557,6 +1557,13 @@ private:
 			return nullptr;
 		} // if()
 
+		// 如果有四個變數就是錯的格式(if #t 5 6 7) (include atom nil)
+		if (GetTotalArgs(expr) >= 6) {
+			HandleCaculateError(element_count, expr->car->val, "not enough args");
+			eval_error = true;
+			return nullptr;
+		} // if()
+
 		// 至少要有兩個參數, 如果test結果為nil, 則要有三個參數, 超過三個皆為錯
 		// 拿出前兩個參數
 		TreeNode* test_args = args->car;
@@ -1570,8 +1577,10 @@ private:
 			// 如果test計算出來是false, 那就要找第三個參數, 如果第三個參數不存在, 就是error
 			if (args->cdr->cdr->val == "nil") {
 				// 代表第三個參數不存在
-				HandleCaculateError(element_count, expr->car->val, "no return value");
+				HandleCaculateError(-1, expr->car->val, "not enough args");
 				eval_error = true;
+				int a = 0;
+				Pretty_print(expr, a, a, 0, false);
 				return nullptr;
 			} // if()
 
@@ -1597,58 +1606,72 @@ private:
 	} // Eval_if()
 
 	TreeNode* Eval_cond(TreeNode* expr) {
-		int clause_count = 0;
 		TreeNode* clause = expr->cdr;
 
-		while (clause->val != "nil") {
-			TreeNode* current_clause = clause->car;
+		// (cond)
+		if (clause->val == "nil") {
+			cout << "> ERROR (COND format) : ";
+			int a = 0;
+			Pretty_print(expr, a, a, 0, false);
+			eval_error = true;
+			return nullptr;
+		}
 
-			if (current_clause == nullptr || current_clause->type != LIST) {
-				HandleCaculateError(clause_count, expr->car->val, "not enough args");
+		while (clause->val != "nil") {
+			if (clause->val == "nil" || clause->type != LIST) {
+				cout << "> ERROR (COND format) : ";
+				int a = 0;
+				Pretty_print(expr, a, a, 0, false);
 				eval_error = true;
 				return nullptr;
-			}
+			} // if()
 
-			//　代表有clause
-			++clause_count;
+			// 確定是LIST後, 看一下變數數量對不對, 再把car拿出來運算
+			if (clause->car == nullptr || clause->cdr->val == "nil" || clause->cdr->cdr->val != "nil") {
+				cout << "> ERROR (COND format) : ";
+				int a = 0;
+				Pretty_print(expr, a, a, 0, false);
+				eval_error = true;
+				return nullptr;
+			} // if()
 
-			TreeNode* test = current_clause->car;
 
-			// else clause
-			if (test->type == ATOM && test->val == "else" && IsLastClause(clause)) {
-				TreeNode* exprs = current_clause->cdr;
+			// 遇到else
+			if (clause->car->type == ATOM && clause->car->val == "else" && IsLastClause(clause)) {
+				TreeNode* exprs = clause->cdr;
 				TreeNode* result = nullptr;
+				// 要算到最後一個運算式, 期間有error就輸出, 停止往後算
 				while (exprs->val != "nil") {
 					result = Eval(exprs->car);
+					if (eval_error) return nullptr;
 					exprs = exprs->cdr;
-				}
+				} // while()
 				return result;
-			}
+			} // if()
 
 			// evaluate test
+			TreeNode* test = clause->car;
 			TreeNode* test_result = Eval(test);
 			if (eval_error) return nullptr;
 
 			if (IsTrue(test_result)) {
-				TreeNode* exprs = current_clause->cdr;
+				TreeNode* exprs = clause->cdr;
 				TreeNode* result = nullptr;
+				// 要算到最後一個運算式, 期間有error就輸出, 停止往後算
 				while (exprs->val != "nil") {
 					result = Eval(exprs->car);
 					if (eval_error) return nullptr;
-
 					exprs = exprs->cdr;
-				}
+				} // while()
 				return result;
-			}
+			} // if()
 
+			// false就接著往下算下一個clause
 			clause = clause->cdr;
-		}
 
-		HandleCaculateError(clause_count, expr->car->val, "no return");
-		eval_error = true;
-		return nullptr;
-	}
+		} // while()
 
+	} // Eval_cond()
 
 	// -------------------------------------------------------------------------------
 
@@ -1809,6 +1832,12 @@ private:
 
 		// 除數不能為0
 		else if (operators == "/" && operand == "0") cout << "> ERROR (division by zero) : /";
+
+		// if的變數太多, 超過四個(if #t 5 6 7)
+		else if (operators == "if" && element_count == -1) cout << "> ERROR (no return value) : ";
+
+		// 專為cond設計輸出
+
 
 		// 運算中出現不符合運算的變數
 		else cout << "> ERROR (" << operators << " with incorrect argument type) : ";
