@@ -2034,8 +2034,15 @@ public:
 
 					else {
 						// 這邊是處理(CONS 3 4) 之後再看一下, CONS依舊是CONS, 沒變成cons, 依舊不是syntaxform
-						if (head->type == ATOM && IsVariableName(head->val) && !IsSyntaxForm(head->val) && head->val != "clean-environment") {
-							return Look_up(head);
+						if (head->type == ATOM && IsVariableName(head->val) && !IsSyntaxForm(head->val) && 
+							head->val != "clean-environment") {
+							TreeNode* rst = Look_up(head);
+							if (!rst || rst->val.substr(0, 12) == "#<procedure ") return rst;
+							else {
+								cout << "> ERROR (attempt to apply non-function) : " << rst->val;
+								eval_error = true;
+								return nullptr;
+							} // else()
 						} // if()
 					} // else()
 
@@ -2129,7 +2136,9 @@ public:
 				return Eval(new_expr);
 			} // if()
 			else {
-				return expr;
+				cout << "> ERROR (attempt to apply non-function) : " << fn->val;
+				eval_error = true;
+				return nullptr;
 			} // else()
 		} // else if()
 
