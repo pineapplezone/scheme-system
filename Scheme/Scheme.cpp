@@ -1608,39 +1608,70 @@ private:
 	TreeNode* Eval_cond(TreeNode* expr) {
 		TreeNode* clause = expr->cdr;
 
-		// (cond)
-		if (clause->val == "nil") {
+		if (clause->val == "nil" ) {
+			// empty cond
 			cout << "> ERROR (COND format) : ";
 			int a = 0;
-			Pretty_print(expr, a, a, 0, false); 
+			Pretty_print(expr, a, a, 0, false);
 			eval_error = true;
 			return nullptr;
 		}
 
+		// 先檢查clause格式完全正確
+		TreeNode* tmp = clause;
+		while (tmp->val != "nil") {
+			// check每個clause是不是LIST
+			if (tmp->car->type != LIST) {
+				cout << "> ERROR (COND format) : ";
+				int a = 0;
+				Pretty_print(expr, a, a, 0, false);
+				eval_error = true;
+				return nullptr;
+			} // if()
+
+			TreeNode* current_clause = tmp->car;
+
+			// clause must be a list
+			if (current_clause == nullptr || current_clause->type != LIST) {
+				cout << "> ERROR (COND format) : ";
+				int a = 0;
+				Pretty_print(expr, a, a, 0, false);
+				eval_error = true;
+				return nullptr;
+			} // if()
+
+			TreeNode* test = current_clause->car;
+			TreeNode* exprs = current_clause->cdr;
+
+			// clause must have at least 1 expression
+			if (exprs->val == "nil") {
+				cout << "> ERROR (COND format) : ";
+				int a = 0;
+				Pretty_print(expr, a, a, 0, false);
+				eval_error = true;
+				return nullptr;
+			} // if()
+
+			// (cond (#t 1 2)) 後面帶兩個參數會算出4, 無論true跟false, 只要確定後面帶一個參數就ok
+			if (GetTotalArgs(current_clause) < 3 ) {
+				cout << "> ERROR (COND format) : ";
+				int a = 0;
+				Pretty_print(expr, a, a, 0, false);
+				eval_error = true;
+				return nullptr;
+			} // if()
+
+			tmp = tmp->cdr;
+		} // while()
+
 		while (clause->val != "nil") {
-			if (clause->val == "nil" || clause->type != LIST) {
-				cout << "> ERROR (COND format) : ";
-				int a = 0;
-				Pretty_print(expr, a, a, 0, false);
-				eval_error = true;
-				return nullptr;
-			} // if()
+			TreeNode* current_clause = clause->car;
+			TreeNode* test = current_clause->car;
+			TreeNode* exprs = current_clause->cdr;
 
-			// 確定是LIST後, 看一下變數數量對不對, 再把car拿出來運算
-			if (clause->car == nullptr || clause->cdr->val == "nil" || clause->cdr->cdr->val != "nil") {
-				cout << "> ERROR (COND format) : ";
-				int a = 0;
-				Pretty_print(expr, a, a, 0, false);
-				eval_error = true;
-				return nullptr;
-			} // if()
-
-
-			// 遇到else
-			if (clause->car->type == ATOM && clause->car->val == "else" && IsLastClause(clause)) {
-				TreeNode* exprs = clause->cdr;
+			// else clause: must be last
+			if (test->type == ATOM && test->val == "else" && IsLastClause(clause)) {
 				TreeNode* result = nullptr;
-				// 要算到最後一個運算式, 期間有error就輸出, 停止往後算
 				while (exprs->val != "nil") {
 					result = Eval(exprs->car);
 					if (eval_error) return nullptr;
@@ -1649,29 +1680,36 @@ private:
 				return result;
 			} // if()
 
+
 			// evaluate test
-			TreeNode* test = clause->car;
 			TreeNode* test_result = Eval(test);
 			if (eval_error) return nullptr;
 
 			if (IsTrue(test_result)) {
-				TreeNode* exprs = clause->cdr;
 				TreeNode* result = nullptr;
-				// 要算到最後一個運算式, 期間有error就輸出, 停止往後算
 				while (exprs->val != "nil") {
 					result = Eval(exprs->car);
 					if (eval_error) return nullptr;
 					exprs = exprs->cdr;
 				} // while()
+
 				return result;
 			} // if()
 
-			// false就接著往下算下一個clause
 			clause = clause->cdr;
-
 		} // while()
 
+		// 如果運算結果都是false, 後面沒clause了也沒else, 要輸出error no return
+		if (clause->val == "nil") {
+			cout << "> ERROR (no return value) : ";
+			int a = 0;
+			Pretty_print(expr, a, a, 0, false);
+			eval_error = true;
+			return nullptr;
+		} // if()
+
 	} // Eval_cond()
+
 
 	// -------------------------------------------------------------------------------
 
@@ -1932,7 +1970,18 @@ public:
 	Evaluator() {}
 
 	// evaluator的主函式
-	TreeNode* Eval(TreeNode* expr) {
+	TreeNode* Eval(TreeNode* expr, int lev = 0) {
+
+		if (expr->type == ATOM && expr->val == "exit") {
+			if (lev > 0) {
+				cout << "> ERROR (level of EXIT)" << endl;
+				eval_error = true;
+				return nullptr;
+			}
+			else {
+				return expr;
+			}
+		}
 
 		if (original_root == expr && expr->type == ATOM && 
 			(expr->val == "clean-environment" || expr->val == "exit")) {
