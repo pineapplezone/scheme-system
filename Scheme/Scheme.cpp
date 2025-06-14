@@ -770,6 +770,7 @@ private:
 
 			// 對兩個參數進行求值
 			TreeNode* eval1 = Eval(arg1);
+			if (eval_error) return nullptr;
 			if (clear_env) {
 				m_env = temp_env;
 				cout << "> ERROR (level of CLEAN-ENVIRONMENT)";
@@ -779,7 +780,7 @@ private:
 			}
 
 			TreeNode* eval2 = Eval(arg2);
-			
+			if (eval_error) return nullptr;
 			// 建立新 cons cell，eval1 為 car，eval2 為 cdr
 			TreeNode* result = new TreeNode();
 			result->type = LIST; // 如果你有這個欄位
@@ -871,7 +872,7 @@ private:
 		while (args != nullptr && args->car != nullptr) {
 			// 對每個引數求值
 			TreeNode* evaluated = Eval(args->car);
-
+			if (eval_error) return nullptr;
 			// 建立一個新的節點包住這個值
 			TreeNode* newNode = new TreeNode(LIST, "", evaluated, nullptr);
 
@@ -914,7 +915,7 @@ private:
 
 		TreeNode* arg = expr->cdr->car;
 		TreeNode* eval_arg = Eval(arg);
-
+		if (eval_error) return nullptr;
 		if (!eval_arg || !eval_arg->car) {
 			if (eval_arg) {
 				HandleCaculateError(9, expr->car->val, eval_arg->val);
@@ -941,7 +942,7 @@ private:
 
 		TreeNode* arg = expr->cdr->car;
 		TreeNode* eval_arg = Eval(arg);
-
+		if (eval_error) return nullptr;
 		if (!eval_arg || !eval_arg->car) {
 			if (eval_arg) {
 				HandleCaculateError(9, expr->car->val, eval_arg->val);
@@ -1369,7 +1370,7 @@ private:
 		while (args->val != "nil") {
 			evaluated = Eval(args->car);
 			++element_count; // 確定後面有東西 element_count+1
-
+			if (eval_error) return nullptr;
 			// 這邊先看是不是數字
 			if (!IsNumForm(evaluated->val)) {
 				HandleCaculateError(element_count, expr->car->val, evaluated->val);
@@ -1997,13 +1998,18 @@ public:
 						/* 我加了 head->val == "exit", 現在沒有處理(clean-environment 1)
 						   因為他遇到(cons (clean-environment) a)會錯
 						   這可能造成隱測...*/
+						if (head != original_root->car) {
+							cout << "> ERROR (level of EXIT)";
+							eval_error = true;
+							return nullptr;
+						} // if()
 						cout << "> ERROR (incorrect number of arguments) : " << head->val;
 						eval_error = true;
 						return nullptr;
 					} // if()
 
 					else if (head->val == "exit") {
-						if(IsTopLevel(head)) return expr;
+						if(head == original_root->car) return expr;
 						else {
 							cout << "> ERROR (level of EXIT)";
 							eval_error = true;
@@ -2104,6 +2110,7 @@ public:
 		else if (expr->type == LIST && expr->car != nullptr && expr->car->type == LIST && expr->cdr != nullptr && expr->cdr->val != "nil") {
 
 			TreeNode* fn = Eval(expr->car);
+			if (eval_error) return nullptr;
 			TreeNode* args = expr->cdr;
 
 			if (fn != nullptr && fn->type == ATOM && fn->val.substr(0, 12) == "#<procedure ") {
