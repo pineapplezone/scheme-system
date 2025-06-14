@@ -779,7 +779,7 @@ private:
 			}
 
 			TreeNode* eval2 = Eval(arg2);
-
+			
 			// 建立新 cons cell，eval1 為 car，eval2 為 cdr
 			TreeNode* result = new TreeNode();
 			result->type = LIST; // 如果你有這個欄位
@@ -1608,7 +1608,7 @@ private:
 	TreeNode* Eval_cond(TreeNode* expr) {
 		TreeNode* clause = expr->cdr;
 
-		if (clause->val == "nil" ) {
+		if (clause->val == "nil") {
 			// empty cond
 			cout << "> ERROR (COND format) : ";
 			int a = 0;
@@ -1653,7 +1653,7 @@ private:
 			} // if()
 
 			// (cond (#t 1 2)) 後面帶兩個參數會算出4, 無論true跟false, 只要確定後面帶一個參數就ok
-			if (GetTotalArgs(current_clause) < 3 ) {
+			if (GetTotalArgs(current_clause) < 3) {
 				cout << "> ERROR (COND format) : ";
 				int a = 0;
 				Pretty_print(expr, a, a, 0, false);
@@ -1970,20 +1970,9 @@ public:
 	Evaluator() {}
 
 	// evaluator的主函式
-	TreeNode* Eval(TreeNode* expr, int lev = 0) {
+	TreeNode* Eval(TreeNode* expr) {
 
-		if (expr->type == ATOM && expr->val == "exit") {
-			if (lev > 0) {
-				cout << "> ERROR (level of EXIT)" << endl;
-				eval_error = true;
-				return nullptr;
-			}
-			else {
-				return expr;
-			}
-		}
-
-		if (original_root == expr && expr->type == ATOM && 
+		if (original_root == expr && expr->type == ATOM &&
 			(expr->val == "clean-environment" || expr->val == "exit")) {
 			cout << "> #<procedure " << expr->val << ">";
 			eval_error = true;
@@ -2009,10 +1998,18 @@ public:
 						   因為他遇到(cons (clean-environment) a)會錯
 						   這可能造成隱測...*/
 						cout << "> ERROR (incorrect number of arguments) : " << head->val;
+						eval_error = true;
 						return nullptr;
 					} // if()
 
-					else if (head->val == "exit") return expr;
+					else if (head->val == "exit") {
+						if(IsTopLevel(head)) return expr;
+						else {
+							cout << "> ERROR (level of EXIT)";
+							eval_error = true;
+							return nullptr;
+						} // else()
+					} // else if()
 
 				} // if()
 
