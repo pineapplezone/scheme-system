@@ -42,6 +42,7 @@ struct TreeNode {
 };
 
 map<string, TreeNode*> environment;
+bool quote_exit = false; // 加在main好麻煩, 還要動我的Eval(), 偷懶放全域算了
 
 string ReadLine() {
 	string str;
@@ -51,7 +52,7 @@ string ReadLine() {
 
 void Pretty_print(TreeNode* root, int& line, int& column, int indent = 0, bool isTopLevel = true) {
 
-	if (isTopLevel && root != nullptr && root->type == LIST &&
+	if (!quote_exit && isTopLevel && root != nullptr && root->type == LIST &&
 		root->car != nullptr && root->car->type == ATOM && root->car->val == "exit" &&
 		root->cdr != nullptr && root->cdr->type == ATOM && root->cdr->val == "nil") {
 		cout << "> \n";
@@ -741,6 +742,7 @@ private:
 
 	// Project 2-1: take out the require part
 	TreeNode* Eval_quote(TreeNode* expr) {
+		quote_exit = true;
 		// (quote x) 結構：expr->car = quote, expr->cdr->car = x
 		if (!expr->cdr || !expr->cdr->car) {
 			cout << "ERROR: quote expects 1 argument." << endl;
@@ -908,7 +910,7 @@ private:
 		// expr->cdr->cdr->val == "nil" 代表他只有一個參數
 		// 所以!=就是他超過一個參數了, 而cdr跟car都只能帶一個參數
 		if (!expr->cdr || expr->cdr->cdr->val != "nil") {
-			cout << "> ERROR (incorrect number of arguments) : car" << endl;
+			cout << "> ERROR (incorrect number of arguments) : car";
 			eval_error = true;
 			return nullptr;
 		}
@@ -935,7 +937,7 @@ private:
 		// expr->cdr->cdr->val == "nil" 代表他只有一個參數
 		// 所以!=就是他超過一個參數了, 而cdr跟car都只能帶一個參數
 		if (!expr->cdr || expr->cdr->cdr->val != "nil") {
-			cout << "> ERROR (incorrect number of arguments) : cdr" << endl;
+			cout << "> ERROR (incorrect number of arguments) : cdr";
 			eval_error = true;
 			return nullptr;
 		}
@@ -1785,6 +1787,20 @@ private:
 		return new TreeNode(ATOM, "nil");
 	} // Eval_or()
 
+	TreeNode* Eval_atom(TreeNode* expr) {
+
+		if (!expr->cdr || expr->cdr->val == "nil" || expr->cdr->cdr->val != "nil") {
+			HandleCaculateError(0, expr->car->val, "not enough args");
+			return nullptr;
+		}
+
+		TreeNode* arg = Eval(expr->cdr->car);
+		if (eval_error) return nullptr;
+		else if (arg->type == ATOM) return new TreeNode(ATOM, "#t", nullptr, nullptr);
+		else return new TreeNode(ATOM, "nil", nullptr, nullptr);
+
+	} // eval_atom()
+
 	/*
 	==================================================================================
 	 區隔一下: 下面是給這些內部函式用的輔助函式
@@ -1799,7 +1815,8 @@ private:
 			str == "+" || str == "-" || str == "*" || str == "/" || str == "not" ||
 			str == ">" || str == "<" || str == ">=" || str == "<=" || str == "=" ||
 			str == "string-append" || str == "string>?" || str == "string<?" || str == "string=?" ||
-			str == "eqv?" || str == "equal?" || str == "if" || str == "cond" || str == "begin" || str == "and" || str == "or") {
+			str == "eqv?" || str == "equal?" || str == "if" || str == "cond" || str == "begin" || str == "and" || str == "or"||
+			str == "atom?") {
 			return true;
 		} // if()
 
@@ -2098,9 +2115,22 @@ public:
 			else if (head_val == "and") return Eval_and(expr);
 			else if (head_val == "or") return Eval_or(expr);
 
+			else if (head_val == "atom?") return Eval_atom(expr);
+
 			// not allow (1 2 3) form that is different to project1
 			else {
 				if (eval_error) return nullptr;
+
+				// 補上如果 expr 是非法 dot pair（例如 (1 . 2)）
+				if (expr->type == LIST && expr->cdr && expr->cdr->type != LIST &&
+					!(expr->cdr->type == ATOM && expr->cdr->val == "nil")) {
+					cout << "> ERROR (non-list) : ";
+					int a = 0;
+					Pretty_print(expr, a, a, 0, false);
+					eval_error = true;
+					return nullptr;
+				} // if()
+
 				cout << "> ERROR (attempt to apply non-function) : " << head_val;
 				eval_error = true;
 				return nullptr;
@@ -2136,7 +2166,9 @@ public:
 				return Eval(new_expr);
 			} // if()
 			else {
-				cout << "> ERROR (attempt to apply non-function) : " << fn->val;
+				cout << "> ERROR (attempt to apply non-function) : ";
+				int a = 0;
+				Pretty_print(fn, a, a, 0, false);
 				eval_error = true;
 				return nullptr;
 			} // else()
@@ -2192,7 +2224,7 @@ int main() {
 			isPrint = true;
 			evaluator.Reset_eval_error();
 			evaluator.Reset_clear_env();
-
+			quote_exit = false;
 		}
 		if (root) delete root;
 	} // while()
